@@ -11,6 +11,8 @@ const captureButton = document.querySelector("#capture-button");
 const captureButtonLabel = document.querySelector("#capture-button-label");
 const downloadButton = document.querySelector("#download-button");
 const statusMessage = document.querySelector("#status-message");
+const photoEditHint = document.querySelector("#photo-edit-hint");
+const resetCropButton = document.querySelector("#reset-crop-button");
 const captionInput = document.querySelector("#caption-input");
 const captionColor = document.querySelector("#caption-color");
 const countdown = document.querySelector("#camera-countdown");
@@ -36,6 +38,8 @@ let photoSlots = Array(photoLayouts[selectedLayout].count).fill(null);
 let cameraStream = null;
 let selectedSticker = null;
 let stickers = [];
+let activeCropIndex = -1;
+let cropDrag = null;
 let countdownTimer = null;
 let isLoadingPhotos = false;
 let cameraReadyTimer = null;
@@ -100,10 +104,13 @@ function drawPhotoCover(image, box) {
   const scale = Math.max(box.width / sourceWidth, box.height / sourceHeight);
   const drawWidth = sourceWidth * scale;
   const drawHeight = sourceHeight * scale;
+  const overflowX = drawWidth - box.width;
+  const overflowY = drawHeight - box.height;
+  const pan = image._pan || { x: 0, y: 0 };
   context.drawImage(
     image,
-    box.x + (box.width - drawWidth) / 2,
-    box.y + (box.height - drawHeight) / 2,
+    box.x - overflowX * (0.5 + pan.x / 2),
+    box.y - overflowY * (0.5 + pan.y / 2),
     drawWidth,
     drawHeight,
   );
@@ -185,6 +192,9 @@ function drawPhoto() {
     canvas.style.display = "none";
     emptyState.style.display = "flex";
     downloadButton.disabled = true;
+    resetCropButton.disabled = true;
+    resetCropButton.textContent = "Atur ulang posisi";
+    photoEditHint.textContent = "Setelah foto masuk, seret di dalam kotaknya untuk mengatur posisi.";
     return;
   }
 
@@ -201,6 +211,15 @@ function drawPhoto() {
   video.style.display = "none";
   emptyState.style.display = "none";
   downloadButton.disabled = !allPhotosReady();
+  resetCropButton.disabled = activeCropIndex < 0 || !photoSlots[activeCropIndex];
+  resetCropButton.textContent = activeCropIndex >= 0 && photoSlots[activeCropIndex]
+    ? `Reset foto ${activeCropIndex + 1}`
+    : "Atur ulang posisi";
+  photoEditHint.textContent = selectedSticker
+    ? "Stiker dipilih. Ketuk kolase untuk menempelkan; pilih stiker ini lagi untuk menggeser foto."
+    : activeCropIndex >= 0 && photoSlots[activeCropIndex]
+      ? `Seret foto ${activeCropIndex + 1} di dalam kotaknya untuk mengatur posisi.`
+      : "Seret foto di dalam kotaknya untuk mengatur posisi.";
 }
 
 function stopCamera() {
@@ -233,6 +252,11 @@ function clearPhotoSlots() {
   photoSlots = Array(photoLayouts[selectedLayout].count).fill(null);
   stickers = [];
   selectedSticker = null;
+  activeCropIndex = -1;
+  resetCropButton.disabled = true;
+  resetCropButton.textContent = "Atur ulang posisi";
+  cropDrag = null;
+  canvas.classList.remove("dragging", "placing-sticker");
   document.querySelectorAll(".sticker-choice").forEach((button) => button.classList.remove("active"));
 }
 
@@ -246,6 +270,9 @@ function updateLayout(layoutName) {
   const retainedSlots = oldSlots.slice(0, newLayout.count);
   oldSlots.slice(newLayout.count).forEach(releasePhoto);
   photoSlots = Array.from({ length: newLayout.count }, (_, index) => retainedSlots[index] || null);
+  activeCropIndex = -1;
+  resetCropButton.disabled = true;
+  resetCropButton.textContent = "Atur ulang posisi";
   stickers = stickers.map((sticker) => ({
     ...sticker,
     x: sticker.x * newLayout.width / oldLayout.width,
@@ -292,6 +319,8 @@ async function openCamera() {
     canvas.style.display = "none";
     emptyState.style.display = "none";
     downloadButton.disabled = true;
+    resetCropButton.disabled = true;
+    photoEditHint.textContent = "Tutup kamera untuk mengatur posisi foto.";
     cameraStream = stream;
     video.srcObject = cameraStream;
     video.style.display = "block";
@@ -350,6 +379,7 @@ function decodePhoto(file, slotIndex) {
     const image = new Image();
     image.onload = () => {
       image._objectUrl = imageUrl;
+      image._pan = { x: 0, y: 0 };
       photoSlots[slotIndex] = image;
       resolve(true);
     };
@@ -427,6 +457,7 @@ function capturePhoto() {
     snapshot.width = video.videoWidth;
     snapshot.height = video.videoHeight;
     snapshot.getContext("2d").drawImage(video, 0, 0, snapshot.width, snapshot.height);
+    snapshot._pan = { x: 0, y: 0 };
     const emptySlot = photoSlots.findIndex((photo) => !photo);
     if (emptySlot < 0) {
       clearPhotoSlots();
@@ -489,14 +520,91 @@ document.querySelectorAll(".sticker-choice").forEach((button) => {
       setStatus("Selesaikan jepretan dulu untuk menempelkan stiker.");
       return;
     }
-    selectedSticker = button.dataset.sticker;
+    const deselectSticker = selectedSticker === button.dataset.sticker;
+    selectedSticker = deselectSticker ? null : button.dataset.sticker;
+    canvas.classList.toggle("placing-sticker", Boolean(selectedSticker));
     document.querySelectorAll(".sticker-choice").forEach((choice) => {
-      choice.classList.toggle("active", choice === button);
+      choice.classList.toggle("active", !deselectSticker && choice === button);
     });
-    if (!hasPhotos()) setStatus("Pilih atau ambil foto dulu, lalu ketuk posisi stiker di kolase.");
-    else setStatus("Sekarang ketuk bagian kolase tempat stikermu mau ditempel ✨");
+    if (deselectSticker) {
+      photoEditHint.textContent = activeCropIndex >= 0
+        ? `Seret foto ${activeCropIndex + 1} di dalam kotaknya untuk mengatur posisi.`
+        : "Seret foto di dalam kotaknya untuk mengatur posisi.";
+      setStatus("Mode geser foto aktif. Seret foto di dalam kotaknya untuk mengatur posisi.");
+    } else {
+      photoEditHint.textContent = "Stiker dipilih. Ketuk kolase untuk menempelkan; pilih stiker ini lagi untuk menggeser foto.";
+      if (!hasPhotos()) setStatus("Pilih atau ambil foto dulu, lalu ketuk posisi stiker di kolase.");
+      else setStatus("Sekarang ketuk bagian kolase tempat stikermu mau ditempel ✨");
+    }
   });
 });
+
+function photoAtPointer(event) {
+  const bounds = canvas.getBoundingClientRect();
+  const x = ((event.clientX - bounds.left) / bounds.width) * canvas.width;
+  const y = ((event.clientY - bounds.top) / bounds.height) * canvas.height;
+  const boxes = photoBoxes(photoLayouts[selectedLayout]);
+  return boxes.findIndex((box, index) => (
+    photoSlots[index] && x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height
+  ));
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (!hasPhotos() || cameraStream || selectedSticker) return;
+  const photoIndex = photoAtPointer(event);
+  if (photoIndex < 0) return;
+
+  activeCropIndex = photoIndex;
+  resetCropButton.disabled = false;
+  resetCropButton.textContent = `Reset foto ${photoIndex + 1}`;
+  photoEditHint.textContent = `Seret foto ${photoIndex + 1} di dalam kotaknya untuk mengatur posisi.`;
+  cropDrag = { pointerId: event.pointerId, photoIndex, lastX: event.clientX, lastY: event.clientY, moved: false };
+  canvas.classList.add("dragging");
+  if (event.isTrusted && canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
+  event.preventDefault();
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  if (!cropDrag || cropDrag.pointerId !== event.pointerId) return;
+  const photo = photoSlots[cropDrag.photoIndex];
+  const box = photoBoxes(photoLayouts[selectedLayout])[cropDrag.photoIndex];
+  const sourceWidth = photo.videoWidth || photo.naturalWidth || photo.width;
+  const sourceHeight = photo.videoHeight || photo.naturalHeight || photo.height;
+  const bounds = canvas.getBoundingClientRect();
+  const scale = Math.max(box.width / sourceWidth, box.height / sourceHeight);
+  const overflowX = sourceWidth * scale - box.width;
+  const overflowY = sourceHeight * scale - box.height;
+  const deltaX = (event.clientX - cropDrag.lastX) * canvas.width / bounds.width;
+  const deltaY = (event.clientY - cropDrag.lastY) * canvas.height / bounds.height;
+  const pan = photo._pan || { x: 0, y: 0 };
+  const oldX = pan.x;
+  const oldY = pan.y;
+
+  if (overflowX > 0) pan.x = Math.max(-1, Math.min(1, pan.x - 2 * deltaX / overflowX));
+  if (overflowY > 0) pan.y = Math.max(-1, Math.min(1, pan.y - 2 * deltaY / overflowY));
+  photo._pan = pan;
+  cropDrag.moved = cropDrag.moved || pan.x !== oldX || pan.y !== oldY;
+  cropDrag.lastX = event.clientX;
+  cropDrag.lastY = event.clientY;
+
+  if (pan.x !== oldX || pan.y !== oldY) drawPhoto();
+});
+
+function finishCropDrag(event) {
+  if (!cropDrag || cropDrag.pointerId !== event.pointerId) return;
+  const { photoIndex, moved } = cropDrag;
+  cropDrag = null;
+  canvas.classList.remove("dragging");
+  if (canvas.hasPointerCapture && canvas.hasPointerCapture(event.pointerId)) {
+    canvas.releasePointerCapture(event.pointerId);
+  }
+  setStatus(moved
+    ? `Posisi foto ${photoIndex + 1} sudah disesuaikan.`
+    : `Foto ${photoIndex + 1} dipilih. Seret untuk mengatur posisinya.`);
+}
+
+canvas.addEventListener("pointerup", finishCropDrag);
+canvas.addEventListener("pointercancel", finishCropDrag);
 
 canvas.addEventListener("click", (event) => {
   if (!selectedSticker || !hasPhotos() || cameraStream) return;
@@ -507,6 +615,13 @@ canvas.addEventListener("click", (event) => {
   stickers.push({ icon: selectedSticker, x, y, color: colors[selectedSticker] || "#fff" });
   drawPhoto();
   setStatus("Stikernya sudah menempel! Pilih lagi kalau mau tambah ♡");
+});
+
+resetCropButton.addEventListener("click", () => {
+  if (activeCropIndex < 0 || !photoSlots[activeCropIndex]) return;
+  photoSlots[activeCropIndex]._pan = { x: 0, y: 0 };
+  drawPhoto();
+  setStatus(`Posisi foto ${activeCropIndex + 1} diatur ulang.`);
 });
 
 document.querySelector("#clear-stickers").addEventListener("click", () => {

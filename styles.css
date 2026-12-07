@@ -106,7 +106,9 @@ h1 span { color: var(--pink-dark); }
 }
 
 #photo-canvas, .camera-video { display: none; width: 100%; height: 100%; object-fit: cover; }
-#photo-canvas { cursor: crosshair; }
+#photo-canvas { cursor: grab; touch-action: none; }
+#photo-canvas.placing-sticker { cursor: crosshair; }
+#photo-canvas.dragging { cursor: grabbing; }
 .camera-video { object-fit: cover; }
 .empty-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #a48f99; text-align: center; }
 .empty-camera { display: grid; width: 71px; height: 71px; margin-bottom: 12px; place-items: center; border: 1px solid #f2dfe5; border-radius: 24px; background: #fff4f5; font-size: 35px; transform: rotate(-5deg); }
@@ -122,7 +124,7 @@ h1 span { color: var(--pink-dark); }
 .photo-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
 .button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border: 0; border-radius: 11px; cursor: pointer; font-size: 12px; font-weight: 700; transition: transform .16s ease, box-shadow .16s ease, background .16s ease; }
 .button:not(:disabled):hover { transform: translateY(-2px); }
-.button:focus-visible, .frame-choice:focus-visible, .sticker-choice:focus-visible, .clear-stickers:focus-visible { outline: 3px solid #f2a6b8; outline-offset: 3px; }
+.button:focus-visible, .frame-choice:focus-visible, .sticker-choice:focus-visible, .clear-stickers:focus-visible, .reset-crop-button:focus-visible { outline: 3px solid #f2a6b8; outline-offset: 3px; }
 .button-outline { border: 1px solid #efe3e4; background: #fff; color: #735c68; }
 .button-outline:hover { border-color: #eab9c5; background: #fff8f8; }
 .button-capture { flex: 1; background: #f7a2b4; color: #fff; box-shadow: 0 5px 12px rgba(232, 123, 151, .2); }
@@ -130,6 +132,11 @@ h1 span { color: var(--pink-dark); }
 .button:disabled { cursor: not-allowed; opacity: .48; }
 .shutter-icon { width: 14px; height: 14px; border: 2px solid currentColor; border-radius: 50%; box-shadow: inset 0 0 0 3px #f7a2b4, inset 0 0 0 5px currentColor; }
 .status-message { min-height: 15px; margin: 10px 0 0; color: #a28e98; font-size: 10px; }
+.photo-edit-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; margin-top: 11px; }
+.photo-edit-tools p { flex: 1 1 145px; margin: 0; color: #997f8b; font-size: 10px; line-height: 1.4; }
+.reset-crop-button { flex: 0 0 auto; padding: 6px 9px; border: 1px solid #efe3e4; border-radius: 8px; background: #fff; color: #896f7c; cursor: pointer; font-size: 9px; font-weight: 700; }
+.reset-crop-button:hover:not(:disabled) { border-color: #eab9c5; background: #fff8f8; color: #b65c78; }
+.reset-crop-button:disabled { cursor: not-allowed; opacity: .48; }
 
 .editor { align-self: stretch; padding: 3px 0 0; }
 .editor-heading { justify-content: space-between; padding-bottom: 13px; border-bottom: 1px solid #f3e9e8; }
