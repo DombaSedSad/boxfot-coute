@@ -1,5 +1,6 @@
 const canvas = document.querySelector("#photo-canvas");
 const context = canvas.getContext("2d");
+const photoWrap = document.querySelector(".photo-wrap");
 const video = document.querySelector("#camera-video");
 const emptyState = document.querySelector("#empty-state");
 const fileInput = document.querySelector("#file-input");
@@ -7,98 +8,161 @@ const uploadButton = document.querySelector("#upload-button");
 const cameraButton = document.querySelector("#camera-button");
 const cameraButtonLabel = document.querySelector("#camera-button-label");
 const captureButton = document.querySelector("#capture-button");
+const captureButtonLabel = document.querySelector("#capture-button-label");
 const downloadButton = document.querySelector("#download-button");
 const statusMessage = document.querySelector("#status-message");
 const captionInput = document.querySelector("#caption-input");
 const captionColor = document.querySelector("#caption-color");
 const countdown = document.querySelector("#camera-countdown");
 const donateDialog = document.querySelector("#donate-dialog");
+const layoutPreviewTag = document.querySelector("#layout-preview-tag");
 
 const frameStyles = {
-  cherry: { color: "#f6b8c2", accent: "#fff2e8", ink: "#743f52", label: "cutie patootie" },
-  dream: { color: "#d8c9f0", accent: "#fffaf1", ink: "#66517c", label: "cloud nine" },
-  matcha: { color: "#c5dfc7", accent: "#fff8df", ink: "#456957", label: "little moments" },
-  film: { color: "#f3d9a5", accent: "#fff9e9", ink: "#665135", label: "the good stuff" },
+  cherry: { color: "#f6b8c2", accent: "#fff2e8", ink: "#743f52" },
+  dream: { color: "#d8c9f0", accent: "#fffaf1", ink: "#66517c" },
+  matcha: { color: "#c5dfc7", accent: "#fff8df", ink: "#456957" },
+  film: { color: "#f3d9a5", accent: "#fff9e9", ink: "#665135" },
 };
 
-let sourceImage = null;
-let cameraStream = null;
+const photoLayouts = {
+  single: { count: 1, width: 900, height: 1305, photoAreaHeight: 1125, badge: "1 FOTO" },
+  strip3: { count: 3, width: 900, height: 1650, photoAreaHeight: 1470, badge: "3 FOTO" },
+  grid4: { count: 4, width: 1200, height: 1500, photoAreaHeight: 1200, badge: "4 KOTAK" },
+};
+
 let selectedFrame = "cherry";
+let selectedLayout = "strip3";
+let photoSlots = Array(photoLayouts[selectedLayout].count).fill(null);
+let cameraStream = null;
 let selectedSticker = null;
 let stickers = [];
 let countdownTimer = null;
+let isLoadingPhotos = false;
+let cameraReadyTimer = null;
 
 function setStatus(message) {
   statusMessage.textContent = message;
 }
 
-function drawPhoto() {
-  if (!sourceImage) return;
-
-  const frame = frameStyles[selectedFrame];
-  const width = canvas.width;
-  const height = canvas.height;
-  const frameHeight = 178;
-  const imageHeight = height - frameHeight;
-  const sourceWidth = sourceImage.videoWidth || sourceImage.naturalWidth || sourceImage.width;
-  const sourceHeight = sourceImage.videoHeight || sourceImage.naturalHeight || sourceImage.height;
-  const scale = Math.max(width / sourceWidth, imageHeight / sourceHeight);
-  const drawWidth = sourceWidth * scale;
-  const drawHeight = sourceHeight * scale;
-
-  context.clearRect(0, 0, width, height);
-  context.fillStyle = frame.color;
-  context.fillRect(0, 0, width, height);
-  context.save();
-  context.beginPath();
-  context.rect(0, 0, width, imageHeight);
-  context.clip();
-  context.drawImage(sourceImage, (width - drawWidth) / 2, (imageHeight - drawHeight) / 2, drawWidth, drawHeight);
-  context.restore();
-
-  drawFrame(frame, width, height, imageHeight);
-  drawCaption(frame, width, height);
-  drawStickers();
-  canvas.style.display = "block";
-  video.style.display = "none";
-  emptyState.style.display = "none";
-  downloadButton.disabled = false;
+function hasPhotos() {
+  return photoSlots.some(Boolean);
 }
 
-function drawFrame(frame, width, height, imageHeight) {
-  context.fillStyle = frame.color;
-  context.fillRect(0, imageHeight, width, height - imageHeight);
+function filledPhotoCount() {
+  return photoSlots.filter(Boolean).length;
+}
+
+function allPhotosReady() {
+  return photoSlots.length > 0 && photoSlots.every(Boolean);
+}
+
+function setCanvasLayout() {
+  const layout = photoLayouts[selectedLayout];
+  canvas.width = layout.width;
+  canvas.height = layout.height;
+  photoWrap.style.aspectRatio = `${layout.width} / ${layout.height}`;
+  layoutPreviewTag.textContent = `✧ ${layout.badge}`;
+}
+
+function photoBoxes(layout) {
+  const margin = 28;
+  const gap = 18;
+
+  if (selectedLayout === "single") {
+    return [{ x: margin, y: margin, width: layout.width - margin * 2, height: layout.photoAreaHeight - margin * 2 }];
+  }
+
+  if (selectedLayout === "strip3") {
+    const height = (layout.photoAreaHeight - margin * 2 - gap * 2) / 3;
+    return Array.from({ length: 3 }, (_, index) => ({
+      x: margin,
+      y: margin + index * (height + gap),
+      width: layout.width - margin * 2,
+      height,
+    }));
+  }
+
+  const size = (layout.width - margin * 2 - gap) / 2;
+  const top = (layout.photoAreaHeight - size * 2 - gap) / 2;
+  return Array.from({ length: 4 }, (_, index) => ({
+    x: margin + (index % 2) * (size + gap),
+    y: top + Math.floor(index / 2) * (size + gap),
+    width: size,
+    height: size,
+  }));
+}
+
+function drawPhotoCover(image, box) {
+  const sourceWidth = image.videoWidth || image.naturalWidth || image.width;
+  const sourceHeight = image.videoHeight || image.naturalHeight || image.height;
+  if (!sourceWidth || !sourceHeight) return;
+
+  const scale = Math.max(box.width / sourceWidth, box.height / sourceHeight);
+  const drawWidth = sourceWidth * scale;
+  const drawHeight = sourceHeight * scale;
+  context.drawImage(
+    image,
+    box.x + (box.width - drawWidth) / 2,
+    box.y + (box.height - drawHeight) / 2,
+    drawWidth,
+    drawHeight,
+  );
+}
+
+function drawPhotoSlot(image, box, frame, index) {
+  context.fillStyle = frame.accent;
+  context.fillRect(box.x - 8, box.y - 8, box.width + 16, box.height + 16);
+  context.save();
+  context.beginPath();
+  context.rect(box.x, box.y, box.width, box.height);
+  context.clip();
+
+  if (image) {
+    drawPhotoCover(image, box);
+  } else {
+    context.fillStyle = "#fffaf8";
+    context.fillRect(box.x, box.y, box.width, box.height);
+    context.strokeStyle = frame.color;
+    context.lineWidth = 3;
+    context.setLineDash([12, 10]);
+    context.strokeRect(box.x + 12, box.y + 12, box.width - 24, box.height - 24);
+    context.setLineDash([]);
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = frame.ink;
+    context.globalAlpha = 0.72;
+    context.font = "800 27px 'Nunito', 'Trebuchet MS', sans-serif";
+    context.fillText(`FOTO ${index + 1}`, box.x + box.width / 2, box.y + box.height / 2 - 12);
+    context.font = "600 17px 'DM Sans', sans-serif";
+    context.fillText("belum diisi", box.x + box.width / 2, box.y + box.height / 2 + 22);
+  }
+
+  context.restore();
+}
+
+function drawCaption(frame, layout) {
+  const caption = captionInput.value.trim();
+  const footerHeight = layout.height - layout.photoAreaHeight;
+  const centerY = layout.photoAreaHeight + footerHeight / 2;
+
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  if (caption) {
+    context.save();
+    context.fillStyle = captionColor.value || frame.ink;
+    context.font = "800 34px 'Nunito', 'Trebuchet MS', sans-serif";
+    context.shadowColor = "rgba(255,255,255,.72)";
+    context.shadowBlur = 7;
+    context.fillText(caption, layout.width / 2, centerY, layout.width - 120);
+    context.restore();
+    return;
+  }
 
   context.fillStyle = frame.accent;
   context.beginPath();
-  context.arc(57, imageHeight + 55, 15, 0, Math.PI * 2);
-  context.arc(width - 62, imageHeight + 49, 8, 0, Math.PI * 2);
+  context.arc(layout.width / 2 - 46, centerY, 8, 0, Math.PI * 2);
+  context.arc(layout.width / 2 + 46, centerY, 8, 0, Math.PI * 2);
   context.fill();
-
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillStyle = frame.ink;
-  context.font = "800 27px 'Nunito', 'Trebuchet MS', sans-serif";
-  context.fillText(frame.label, width / 2, imageHeight + 45, width - 190);
-  context.fillStyle = frame.ink;
-  context.globalAlpha = 0.72;
-  context.font = "700 17px 'DM Sans', sans-serif";
-  context.fillText("✿  PHOTOBOOTH  ✿", width / 2, imageHeight + 82, width - 140);
-  context.globalAlpha = 1;
-}
-
-function drawCaption(frame, width, height) {
-  const caption = captionInput.value.trim();
-  if (!caption) return;
-  context.save();
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillStyle = captionColor.value || frame.ink;
-  context.font = "700 23px 'Nunito', 'Trebuchet MS', sans-serif";
-  context.shadowColor = "rgba(255,255,255,.85)";
-  context.shadowBlur = 7;
-  context.fillText(caption, width / 2, height - 31, width - 70);
-  context.restore();
 }
 
 function drawStickers() {
@@ -115,12 +179,40 @@ function drawStickers() {
   context.restore();
 }
 
+function drawPhoto() {
+  if (cameraStream) return;
+  if (!hasPhotos()) {
+    canvas.style.display = "none";
+    emptyState.style.display = "flex";
+    downloadButton.disabled = true;
+    return;
+  }
+
+  const frame = frameStyles[selectedFrame];
+  const layout = photoLayouts[selectedLayout];
+  context.clearRect(0, 0, layout.width, layout.height);
+  context.fillStyle = frame.color;
+  context.fillRect(0, 0, layout.width, layout.height);
+  const boxes = photoBoxes(layout);
+  photoSlots.forEach((image, index) => drawPhotoSlot(image, boxes[index], frame, index));
+  drawCaption(frame, layout);
+  drawStickers();
+  canvas.style.display = "block";
+  video.style.display = "none";
+  emptyState.style.display = "none";
+  downloadButton.disabled = !allPhotosReady();
+}
+
 function stopCamera() {
   if (countdownTimer) {
     window.clearInterval(countdownTimer);
     countdownTimer = null;
   }
   countdown.style.display = "none";
+  if (cameraReadyTimer) {
+    window.clearInterval(cameraReadyTimer);
+    cameraReadyTimer = null;
+  }
   if (cameraStream) {
     cameraStream.getTracks().forEach((track) => track.stop());
     cameraStream = null;
@@ -128,12 +220,56 @@ function stopCamera() {
   video.srcObject = null;
   video.style.display = "none";
   captureButton.disabled = true;
+  captureButtonLabel.textContent = "Jepret!";
   cameraButtonLabel.textContent = "Buka kamera";
 }
 
-function clearSourceImage() {
-  if (sourceImage && sourceImage._objectUrl) URL.revokeObjectURL(sourceImage._objectUrl);
-  sourceImage = null;
+function releasePhoto(image) {
+  if (image && image._objectUrl) URL.revokeObjectURL(image._objectUrl);
+}
+
+function clearPhotoSlots() {
+  photoSlots.forEach(releasePhoto);
+  photoSlots = Array(photoLayouts[selectedLayout].count).fill(null);
+  stickers = [];
+  selectedSticker = null;
+  document.querySelectorAll(".sticker-choice").forEach((button) => button.classList.remove("active"));
+}
+
+function updateLayout(layoutName) {
+  if (!photoLayouts[layoutName] || layoutName === selectedLayout || isLoadingPhotos) return;
+  if (cameraStream) stopCamera();
+
+  const oldLayout = photoLayouts[selectedLayout];
+  const newLayout = photoLayouts[layoutName];
+  const oldSlots = photoSlots;
+  const retainedSlots = oldSlots.slice(0, newLayout.count);
+  oldSlots.slice(newLayout.count).forEach(releasePhoto);
+  photoSlots = Array.from({ length: newLayout.count }, (_, index) => retainedSlots[index] || null);
+  stickers = stickers.map((sticker) => ({
+    ...sticker,
+    x: sticker.x * newLayout.width / oldLayout.width,
+    y: sticker.y * newLayout.height / oldLayout.height,
+  }));
+  selectedLayout = layoutName;
+  setCanvasLayout();
+
+  document.querySelectorAll(".layout-choice").forEach((button) => {
+    const selected = button.dataset.layout === layoutName;
+    button.classList.toggle("selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+  drawPhoto();
+  setStatus(`Susunan ${newLayout.badge.toLowerCase()} dipilih. Isi semua slot untuk menyimpan kolase.`);
+}
+
+function setPhotoLoading(isLoading) {
+  isLoadingPhotos = isLoading;
+  uploadButton.disabled = isLoading;
+  cameraButton.disabled = isLoading;
+  document.querySelectorAll(".layout-choice").forEach((button) => {
+    button.disabled = isLoading;
+  });
 }
 
 async function openCamera() {
@@ -142,6 +278,7 @@ async function openCamera() {
     return;
   }
 
+  const startsNewSet = allPhotosReady();
   cameraButton.disabled = true;
   uploadButton.disabled = true;
   stopCamera();
@@ -151,19 +288,44 @@ async function openCamera() {
       audio: false,
       video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 1600 } },
     });
-    clearSourceImage();
+    if (startsNewSet) clearPhotoSlots();
     canvas.style.display = "none";
     emptyState.style.display = "none";
     downloadButton.disabled = true;
     cameraStream = stream;
     video.srcObject = cameraStream;
     video.style.display = "block";
-    captureButton.disabled = false;
+    captureButton.disabled = true;
     cameraButtonLabel.textContent = "Tutup kamera";
-    setStatus("Kamera siap! Senyum dulu, lalu jepret ✨");
+    const nextPhoto = Math.min(filledPhotoCount() + 1, photoSlots.length);
+    captureButtonLabel.textContent = `Jepret ${nextPhoto}/${photoSlots.length}`;
+    let readinessChecks = 0;
+    const markCameraReady = () => {
+      if (cameraStream !== stream) {
+        window.clearInterval(cameraReadyTimer);
+        cameraReadyTimer = null;
+        return;
+      }
+      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0) {
+        window.clearInterval(cameraReadyTimer);
+        cameraReadyTimer = null;
+        captureButton.disabled = false;
+        setStatus(`Kamera siap! Foto ${nextPhoto} dari ${photoSlots.length} ✨`);
+        return;
+      }
+      readinessChecks += 1;
+      if (readinessChecks >= 100) {
+        window.clearInterval(cameraReadyTimer);
+        cameraReadyTimer = null;
+        setStatus("Kamera belum mengirim video. Coba tutup lalu buka lagi, atau unggah foto.");
+      }
+    };
+    setStatus("Kamera sedang menyiapkan jepretan...");
+    cameraReadyTimer = window.setInterval(markCameraReady, 100);
+    markCameraReady();
   } catch (error) {
     stopCamera();
-    if (sourceImage) {
+    if (hasPhotos()) {
       drawPhoto();
     } else {
       canvas.style.display = "none";
@@ -182,30 +344,56 @@ async function openCamera() {
   }
 }
 
-function loadImage(file) {
-  if (!file || !file.type.startsWith("image/")) {
+function decodePhoto(file, slotIndex) {
+  return new Promise((resolve) => {
+    const imageUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      image._objectUrl = imageUrl;
+      photoSlots[slotIndex] = image;
+      resolve(true);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(imageUrl);
+      resolve(false);
+    };
+    image.src = imageUrl;
+  });
+}
+
+async function loadPhotos(fileList) {
+  const files = Array.from(fileList);
+  const imageFiles = files.filter((file) => file.type.startsWith("image/"));
+  if (!imageFiles.length) {
     setStatus("Pilih berkas gambar (JPG, PNG, atau format gambar lain), ya.");
     return;
   }
 
-  const imageUrl = URL.createObjectURL(file);
-  const image = new Image();
-  image.onload = () => {
-    if (sourceImage && sourceImage._objectUrl) URL.revokeObjectURL(sourceImage._objectUrl);
-    stopCamera();
-    image._objectUrl = imageUrl;
-    sourceImage = image;
-    stickers = [];
-    selectedSticker = null;
-    document.querySelectorAll(".sticker-choice").forEach((button) => button.classList.remove("active"));
+  if (cameraStream) stopCamera();
+  setPhotoLoading(true);
+  try {
+    if (allPhotosReady()) clearPhotoSlots();
+    const availableSlots = photoSlots
+      .map((photo, index) => photo ? -1 : index)
+      .filter((index) => index >= 0);
+    const selectedFiles = imageFiles.slice(0, availableSlots.length);
+    const results = await Promise.all(selectedFiles.map((file, index) => decodePhoto(file, availableSlots[index])));
+    const loadedCount = results.filter(Boolean).length;
     drawPhoto();
-    setStatus("Fotonya sudah siap! Sekarang hias sesukamu ♡");
-  };
-  image.onerror = () => {
-    URL.revokeObjectURL(imageUrl);
-    setStatus("Foto ini belum bisa dibuka. Coba pilih gambar yang lain.");
-  };
-  image.src = imageUrl;
+
+    if (!loadedCount) {
+      setStatus("Foto belum bisa dibuka. Coba pilih gambar yang lain.");
+    } else if (allPhotosReady()) {
+      setStatus(`Semua ${photoSlots.length} foto siap! Tambahkan hiasan atau simpan hasilnya ♡`);
+    } else {
+      setStatus(`${filledPhotoCount()} dari ${photoSlots.length} foto siap. Unggah sisanya atau buka kamera lagi.`);
+    }
+    if (files.length > selectedFiles.length) {
+      setStatus(`Slot foto sudah penuh. ${files.length - selectedFiles.length} foto tambahan tidak dimasukkan.`);
+    }
+  } finally {
+    setPhotoLoading(false);
+  }
 }
 
 function capturePhoto() {
@@ -228,34 +416,57 @@ function capturePhoto() {
     window.clearInterval(countdownTimer);
     countdownTimer = null;
     countdown.style.display = "none";
+    if (!video.videoWidth || !video.videoHeight) {
+      stopCamera();
+      if (hasPhotos()) drawPhoto();
+      setStatus("Kamera belum siap mengambil foto. Coba buka kamera lagi.");
+      return;
+    }
+
     const snapshot = document.createElement("canvas");
     snapshot.width = video.videoWidth;
     snapshot.height = video.videoHeight;
     snapshot.getContext("2d").drawImage(video, 0, 0, snapshot.width, snapshot.height);
-    sourceImage = snapshot;
+    const emptySlot = photoSlots.findIndex((photo) => !photo);
+    if (emptySlot < 0) {
+      clearPhotoSlots();
+      photoSlots[0] = snapshot;
+    } else {
+      photoSlots[emptySlot] = snapshot;
+    }
     stopCamera();
     drawPhoto();
-    setStatus("Cek hasil fotomu! Masih bisa dihias lagi, lho ♡");
+
+    if (allPhotosReady()) {
+      setStatus(`Semua ${photoSlots.length} foto siap! Tambahkan hiasan atau simpan hasilnya ♡`);
+    } else {
+      setStatus(`${filledPhotoCount()} dari ${photoSlots.length} foto masuk. Buka kamera lagi atau unggah foto berikutnya.`);
+    }
   }, 700);
 }
 
 uploadButton.addEventListener("click", () => fileInput.click());
 fileInput.addEventListener("change", (event) => {
-  loadImage(event.target.files[0]);
+  loadPhotos(event.target.files);
   event.target.value = "";
 });
 
 cameraButton.addEventListener("click", () => {
   if (cameraStream) {
     stopCamera();
-    emptyState.style.display = "flex";
-    setStatus("Kamera ditutup. Foto yang sudah jadi tetap aman.");
+    if (hasPhotos()) drawPhoto();
+    else emptyState.style.display = "flex";
+    setStatus(hasPhotos() ? `${filledPhotoCount()} dari ${photoSlots.length} foto sudah siap.` : "Kamera ditutup.");
     return;
   }
   openCamera();
 });
 
 captureButton.addEventListener("click", capturePhoto);
+
+document.querySelectorAll(".layout-choice").forEach((button) => {
+  button.addEventListener("click", () => updateLayout(button.dataset.layout));
+});
 
 document.querySelectorAll(".frame-choice").forEach((button) => {
   button.addEventListener("click", () => {
@@ -274,17 +485,21 @@ captionColor.addEventListener("input", drawPhoto);
 
 document.querySelectorAll(".sticker-choice").forEach((button) => {
   button.addEventListener("click", () => {
+    if (cameraStream) {
+      setStatus("Selesaikan jepretan dulu untuk menempelkan stiker.");
+      return;
+    }
     selectedSticker = button.dataset.sticker;
     document.querySelectorAll(".sticker-choice").forEach((choice) => {
       choice.classList.toggle("active", choice === button);
     });
-    if (!sourceImage) setStatus("Pilih atau ambil foto dulu, lalu ketuk posisi stiker di fotomu.");
-    else setStatus("Sekarang ketuk bagian foto tempat stikermu mau ditempel ✨");
+    if (!hasPhotos()) setStatus("Pilih atau ambil foto dulu, lalu ketuk posisi stiker di kolase.");
+    else setStatus("Sekarang ketuk bagian kolase tempat stikermu mau ditempel ✨");
   });
 });
 
 canvas.addEventListener("click", (event) => {
-  if (!selectedSticker || !sourceImage) return;
+  if (!selectedSticker || !hasPhotos() || cameraStream) return;
   const bounds = canvas.getBoundingClientRect();
   const x = ((event.clientX - bounds.left) / bounds.width) * canvas.width;
   const y = ((event.clientY - bounds.top) / bounds.height) * canvas.height;
@@ -301,7 +516,7 @@ document.querySelector("#clear-stickers").addEventListener("click", () => {
 });
 
 downloadButton.addEventListener("click", () => {
-  if (!sourceImage) return;
+  if (!allPhotosReady()) return;
   drawPhoto();
   canvas.toBlob((blob) => {
     if (!blob) {
@@ -329,3 +544,8 @@ document.querySelector("#close-donate-dialog").addEventListener("click", () => {
 donateDialog.addEventListener("click", (event) => {
   if (event.target === donateDialog) donateDialog.close();
 });
+
+document.querySelectorAll(".layout-choice").forEach((button) => {
+  button.setAttribute("aria-pressed", String(button.dataset.layout === selectedLayout));
+});
+setCanvasLayout();

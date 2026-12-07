@@ -35,9 +35,9 @@
           <div class="preview-heading">
             <div>
               <span class="section-kicker">01 / LIHAT HASILNYA</span>
-              <h2>Ruang fotomu</h2>
+              <h2>Kolase fotomu</h2>
             </div>
-            <span class="preview-tag"><span aria-hidden="true">✧</span> 4 × 5</span>
+            <span id="layout-preview-tag" class="preview-tag"><span aria-hidden="true">✧</span> 3 FOTO</span>
           </div>
 
           <div class="stage">
@@ -48,8 +48,8 @@
               <canvas id="photo-canvas" width="900" height="1125" aria-label="Pratinjau hasil fotobox"></canvas>
               <div id="empty-state" class="empty-state">
                 <div class="empty-camera" aria-hidden="true">📸</div>
-                <p>Tempat foto gemasmu<br>bakal muncul di sini</p>
-                <span>ambil foto atau unggah dulu, ya!</span>
+                <p>Kolase fotomu mulai dari sini</p>
+                <span>pilih susunan, lalu ambil atau unggah foto</span>
               </div>
               <div id="camera-countdown" class="countdown" aria-live="assertive"></div>
             </div>
@@ -63,9 +63,9 @@
             <button id="upload-button" class="button button-outline" type="button">
               <span aria-hidden="true">↑</span> Unggah foto
             </button>
-            <input id="file-input" type="file" accept="image/*" hidden>
+            <input id="file-input" type="file" accept="image/*" multiple hidden>
             <button id="capture-button" class="button button-capture" type="button" disabled>
-              <span class="shutter-icon" aria-hidden="true"></span> Jepret!
+              <span class="shutter-icon" aria-hidden="true"></span> <span id="capture-button-label">Jepret!</span>
             </button>
           </div>
           <p id="status-message" class="status-message" role="status">Pilih cara untuk mulai bikin fotomu.</p>
@@ -80,6 +80,27 @@
           <section class="control-section">
             <div class="control-title">
               <span class="step-number">1</span>
+              <div><h3>Pilih susunan foto</h3><p>Mau dibuat seperti apa?</p></div>
+            </div>
+            <div class="layout-options" role="group" aria-label="Pilih susunan foto">
+              <button class="layout-choice selected" type="button" data-layout="strip3" aria-pressed="true">
+                <span class="layout-icon layout-strip" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span><strong>3 foto</strong><small>Photo strip</small></span>
+              </button>
+              <button class="layout-choice" type="button" data-layout="grid4" aria-pressed="false">
+                <span class="layout-icon layout-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <span><strong>4 kotak</strong><small>Kolase</small></span>
+              </button>
+              <button class="layout-choice" type="button" data-layout="single" aria-pressed="false">
+                <span class="layout-icon layout-single" aria-hidden="true"><i></i></span>
+                <span><strong>1 foto</strong><small>Portrait</small></span>
+              </button>
+            </div>
+          </section>
+
+          <section class="control-section">
+            <div class="control-title">
+              <span class="step-number">2</span>
               <div><h3>Pilih bingkai</h3><p>Vibe mana yang kamu banget?</p></div>
             </div>
             <div class="frame-options" role="group" aria-label="Pilih bingkai">
@@ -104,8 +125,8 @@
 
           <section class="control-section">
             <div class="control-title">
-              <span class="step-number">2</span>
-              <div><h3>Kasih caption</h3><p>Kata-kata manis buat kenangan ini.</p></div>
+              <span class="step-number">3</span>
+              <div><h3>Tulis pesanmu</h3><p>Pesan ini yang dicetak di bingkai.</p></div>
             </div>
             <label class="sr-only" for="caption-input">Tulis caption</label>
             <input id="caption-input" class="caption-input" type="text" maxlength="36" placeholder="contoh: hari paling seru ♡">
@@ -119,7 +140,7 @@
 
           <section class="control-section sticker-section">
             <div class="control-title">
-              <span class="step-number">3</span>
+              <span class="step-number">4</span>
               <div><h3>Tabur stiker</h3><p>Pilih, terus ketuk fotonya!</p></div>
             </div>
             <div class="sticker-options" role="group" aria-label="Pilih stiker untuk ditempel">
