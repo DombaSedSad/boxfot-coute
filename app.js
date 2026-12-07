@@ -10,9 +10,12 @@ const cameraButtonLabel = document.querySelector("#camera-button-label");
 const captureButton = document.querySelector("#capture-button");
 const captureButtonLabel = document.querySelector("#capture-button-label");
 const downloadButton = document.querySelector("#download-button");
+const postButton = document.querySelector("#post-photo-button");
 const statusMessage = document.querySelector("#status-message");
 const photoEditHint = document.querySelector("#photo-edit-hint");
 const resetCropButton = document.querySelector("#reset-crop-button");
+const photoZoomSlider = document.querySelector("#photo-zoom-slider");
+const photoZoomValue = document.querySelector("#photo-zoom-value");
 const captionInput = document.querySelector("#caption-input");
 const captionColor = document.querySelector("#caption-color");
 const countdown = document.querySelector("#camera-countdown");
@@ -68,6 +71,19 @@ function setCanvasLayout() {
   layoutPreviewTag.textContent = `✧ ${layout.badge}`;
 }
 
+function updateCropControls() {
+  const photo = cameraStream ? null : photoSlots[activeCropIndex];
+  const isPhotoSelected = Boolean(photo);
+  const zoom = isPhotoSelected ? photo._zoom || 1 : 1;
+  const zoomPercent = Math.round(zoom * 100);
+
+  resetCropButton.disabled = !isPhotoSelected;
+  resetCropButton.textContent = isPhotoSelected ? `Reset foto ${activeCropIndex + 1}` : "Atur ulang posisi";
+  photoZoomSlider.disabled = !isPhotoSelected;
+  photoZoomSlider.value = String(zoomPercent);
+  photoZoomValue.textContent = `${zoomPercent}%`;
+}
+
 function photoBoxes(layout) {
   const margin = 28;
   const gap = 18;
@@ -101,7 +117,7 @@ function drawPhotoCover(image, box) {
   const sourceHeight = image.videoHeight || image.naturalHeight || image.height;
   if (!sourceWidth || !sourceHeight) return;
 
-  const scale = Math.max(box.width / sourceWidth, box.height / sourceHeight);
+  const scale = Math.max(box.width / sourceWidth, box.height / sourceHeight) * (image._zoom || 1);
   const drawWidth = sourceWidth * scale;
   const drawHeight = sourceHeight * scale;
   const overflowX = drawWidth - box.width;
@@ -192,9 +208,9 @@ function drawPhoto() {
     canvas.style.display = "none";
     emptyState.style.display = "flex";
     downloadButton.disabled = true;
-    resetCropButton.disabled = true;
-    resetCropButton.textContent = "Atur ulang posisi";
-    photoEditHint.textContent = "Setelah foto masuk, seret di dalam kotaknya untuk mengatur posisi.";
+    postButton.disabled = true;
+    updateCropControls();
+    photoEditHint.textContent = "Pilih kotak foto, lalu seret untuk menggeser atau atur zoom.";
     return;
   }
 
@@ -211,15 +227,13 @@ function drawPhoto() {
   video.style.display = "none";
   emptyState.style.display = "none";
   downloadButton.disabled = !allPhotosReady();
-  resetCropButton.disabled = activeCropIndex < 0 || !photoSlots[activeCropIndex];
-  resetCropButton.textContent = activeCropIndex >= 0 && photoSlots[activeCropIndex]
-    ? `Reset foto ${activeCropIndex + 1}`
-    : "Atur ulang posisi";
+  postButton.disabled = !allPhotosReady() || postButton.dataset.backendReady !== "true";
+  updateCropControls();
   photoEditHint.textContent = selectedSticker
     ? "Stiker dipilih. Ketuk kolase untuk menempelkan; pilih stiker ini lagi untuk menggeser foto."
     : activeCropIndex >= 0 && photoSlots[activeCropIndex]
-      ? `Seret foto ${activeCropIndex + 1} di dalam kotaknya untuk mengatur posisi.`
-      : "Seret foto di dalam kotaknya untuk mengatur posisi.";
+      ? `Foto ${activeCropIndex + 1} dipilih. Seret untuk menggeser atau gunakan slider untuk zoom.`
+      : "Pilih kotak foto, lalu seret untuk menggeser atau atur zoom.";
 }
 
 function stopCamera() {
@@ -253,8 +267,8 @@ function clearPhotoSlots() {
   stickers = [];
   selectedSticker = null;
   activeCropIndex = -1;
-  resetCropButton.disabled = true;
-  resetCropButton.textContent = "Atur ulang posisi";
+  postButton.disabled = true;
+  updateCropControls();
   cropDrag = null;
   canvas.classList.remove("dragging", "placing-sticker");
   document.querySelectorAll(".sticker-choice").forEach((button) => button.classList.remove("active"));
@@ -271,8 +285,7 @@ function updateLayout(layoutName) {
   oldSlots.slice(newLayout.count).forEach(releasePhoto);
   photoSlots = Array.from({ length: newLayout.count }, (_, index) => retainedSlots[index] || null);
   activeCropIndex = -1;
-  resetCropButton.disabled = true;
-  resetCropButton.textContent = "Atur ulang posisi";
+  updateCropControls();
   stickers = stickers.map((sticker) => ({
     ...sticker,
     x: sticker.x * newLayout.width / oldLayout.width,
@@ -319,9 +332,11 @@ async function openCamera() {
     canvas.style.display = "none";
     emptyState.style.display = "none";
     downloadButton.disabled = true;
+    postButton.disabled = true;
     resetCropButton.disabled = true;
     photoEditHint.textContent = "Tutup kamera untuk mengatur posisi foto.";
     cameraStream = stream;
+    updateCropControls();
     video.srcObject = cameraStream;
     video.style.display = "block";
     captureButton.disabled = true;
@@ -380,6 +395,7 @@ function decodePhoto(file, slotIndex) {
     image.onload = () => {
       image._objectUrl = imageUrl;
       image._pan = { x: 0, y: 0 };
+      image._zoom = 1;
       photoSlots[slotIndex] = image;
       resolve(true);
     };
@@ -458,6 +474,7 @@ function capturePhoto() {
     snapshot.height = video.videoHeight;
     snapshot.getContext("2d").drawImage(video, 0, 0, snapshot.width, snapshot.height);
     snapshot._pan = { x: 0, y: 0 };
+    snapshot._zoom = 1;
     const emptySlot = photoSlots.findIndex((photo) => !photo);
     if (emptySlot < 0) {
       clearPhotoSlots();
@@ -555,9 +572,8 @@ canvas.addEventListener("pointerdown", (event) => {
   if (photoIndex < 0) return;
 
   activeCropIndex = photoIndex;
-  resetCropButton.disabled = false;
-  resetCropButton.textContent = `Reset foto ${photoIndex + 1}`;
-  photoEditHint.textContent = `Seret foto ${photoIndex + 1} di dalam kotaknya untuk mengatur posisi.`;
+  updateCropControls();
+  photoEditHint.textContent = `Foto ${photoIndex + 1} dipilih. Seret untuk menggeser atau gunakan slider untuk zoom.`;
   cropDrag = { pointerId: event.pointerId, photoIndex, lastX: event.clientX, lastY: event.clientY, moved: false };
   canvas.classList.add("dragging");
   if (event.isTrusted && canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
@@ -571,7 +587,7 @@ canvas.addEventListener("pointermove", (event) => {
   const sourceWidth = photo.videoWidth || photo.naturalWidth || photo.width;
   const sourceHeight = photo.videoHeight || photo.naturalHeight || photo.height;
   const bounds = canvas.getBoundingClientRect();
-  const scale = Math.max(box.width / sourceWidth, box.height / sourceHeight);
+  const scale = Math.max(box.width / sourceWidth, box.height / sourceHeight) * (photo._zoom || 1);
   const overflowX = sourceWidth * scale - box.width;
   const overflowY = sourceHeight * scale - box.height;
   const deltaX = (event.clientX - cropDrag.lastX) * canvas.width / bounds.width;
@@ -600,7 +616,7 @@ function finishCropDrag(event) {
   }
   setStatus(moved
     ? `Posisi foto ${photoIndex + 1} sudah disesuaikan.`
-    : `Foto ${photoIndex + 1} dipilih. Seret untuk mengatur posisinya.`);
+    : `Foto ${photoIndex + 1} dipilih. Seret atau gunakan slider untuk zoom.`);
 }
 
 canvas.addEventListener("pointerup", finishCropDrag);
@@ -620,8 +636,20 @@ canvas.addEventListener("click", (event) => {
 resetCropButton.addEventListener("click", () => {
   if (activeCropIndex < 0 || !photoSlots[activeCropIndex]) return;
   photoSlots[activeCropIndex]._pan = { x: 0, y: 0 };
+  photoSlots[activeCropIndex]._zoom = 1;
   drawPhoto();
-  setStatus(`Posisi foto ${activeCropIndex + 1} diatur ulang.`);
+  setStatus(`Posisi dan zoom foto ${activeCropIndex + 1} diatur ulang.`);
+});
+
+photoZoomSlider.addEventListener("input", () => {
+  if (activeCropIndex < 0 || !photoSlots[activeCropIndex]) return;
+  photoSlots[activeCropIndex]._zoom = Number(photoZoomSlider.value) / 100;
+  drawPhoto();
+});
+
+photoZoomSlider.addEventListener("change", () => {
+  if (activeCropIndex < 0 || !photoSlots[activeCropIndex]) return;
+  setStatus(`Zoom foto ${activeCropIndex + 1} disesuaikan ke ${photoZoomSlider.value}%.`);
 });
 
 document.querySelector("#clear-stickers").addEventListener("click", () => {
@@ -664,3 +692,58 @@ document.querySelectorAll(".layout-choice").forEach((button) => {
   button.setAttribute("aria-pressed", String(button.dataset.layout === selectedLayout));
 });
 setCanvasLayout();
+
+window.addEventListener("community-backend-ready", () => {
+  postButton.disabled = !allPhotosReady();
+});
+
+const installButton = document.querySelector("#install-button");
+const installButtonLabel = document.querySelector("#install-button-label");
+const installDialog = document.querySelector("#install-dialog");
+let deferredInstallPrompt = null;
+
+function markAppInstalled() {
+  installButton.disabled = true;
+  installButtonLabel.textContent = "Terpasang";
+  installButton.setAttribute("aria-label", "Aplikasi fotobox sudah terpasang");
+}
+
+if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true) {
+  markAppInstalled();
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+});
+
+installButton.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) {
+    installDialog.showModal();
+    return;
+  }
+
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  await promptEvent.prompt();
+  const { outcome } = await promptEvent.userChoice;
+  if (outcome === "accepted") markAppInstalled();
+});
+
+window.addEventListener("appinstalled", markAppInstalled);
+
+document.querySelector("#close-install-dialog").addEventListener("click", () => {
+  installDialog.close();
+});
+
+installDialog.addEventListener("click", (event) => {
+  if (event.target === installDialog) installDialog.close();
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch((error) => {
+      console.error("Service worker registration failed:", error);
+    });
+  });
+}

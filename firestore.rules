@@ -1,0 +1,36 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /communityPosts/{postId} {
+      allow get: if true;
+      allow list: if request.query.limit != null && request.query.limit <= 24;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly([
+          'displayName',
+          'imageUrl',
+          'storagePath',
+          'ownerUid',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'displayName',
+          'imageUrl',
+          'storagePath',
+          'ownerUid',
+          'createdAt'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 24
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imageUrl.size() <= 2048
+        && request.resource.data.imageUrl.matches('https://firebasestorage\\.googleapis\\.com/v0/b/.+/o/.+')
+        && request.resource.data.storagePath == 'community/' + request.auth.uid + '/' + postId + '.jpg'
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">gemas! fotobox</string>
+    <string name="title_activity_main">gemas! fotobox</string>
+    <string name="package_name">id.dombasedsad.gemas</string>
+    <string name="custom_url_scheme">id.dombasedsad.gemas</string>
+</resources>
