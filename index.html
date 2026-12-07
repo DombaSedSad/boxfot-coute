@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fff8f4">
+    <meta name="description" content="Fotobox online yang lucu dan gratis. Foto, pilih bingkai, tambah stiker, lalu simpan hasilnya.">
+    <title>gemas! — fotobox online</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="gemas! beranda">
+        <span class="brand-mark" aria-hidden="true">✿</span>
+        <span>gemas<span class="brand-dot">!</span></span>
+      </a>
+      <span class="top-note"><span class="live-dot"></span> fotomu aman, diproses di perangkatmu</span>
+      <button id="donate-button" class="button button-donate" type="button">
+        <span aria-hidden="true">♡</span> Dukung pembuat
+      </button>
+    </header>
+
+    <main>
+      <section class="intro">
+        <span class="eyebrow"><span aria-hidden="true">✦</span> YOUR LITTLE PHOTO STUDIO</span>
+        <h1>Hari ini mau <span>se-gemas</span> apa?</h1>
+        <p>Jepret, pilih bingkai, tambahin gemas-gemas. Jadi deh! <span aria-hidden="true">♡</span></p>
+      </section>
+
+      <section class="studio" aria-label="Studio fotobox">
+        <div class="preview-column">
+          <div class="preview-heading">
+            <div>
+              <span class="section-kicker">01 / LIHAT HASILNYA</span>
+              <h2>Ruang fotomu</h2>
+            </div>
+            <span class="preview-tag"><span aria-hidden="true">✧</span> 4 × 5</span>
+          </div>
+
+          <div class="stage">
+            <div class="stage-spark spark-one" aria-hidden="true">✦</div>
+            <div class="stage-spark spark-two" aria-hidden="true">✳</div>
+            <div class="photo-wrap">
+              <video id="camera-video" class="camera-video" autoplay playsinline aria-label="Pratinjau kamera"></video>
+              <canvas id="photo-canvas" width="900" height="1125" aria-label="Pratinjau hasil fotobox"></canvas>
+              <div id="empty-state" class="empty-state">
+                <div class="empty-camera" aria-hidden="true">📸</div>
+                <p>Tempat foto gemasmu<br>bakal muncul di sini</p>
+                <span>ambil foto atau unggah dulu, ya!</span>
+              </div>
+              <div id="camera-countdown" class="countdown" aria-live="assertive"></div>
+            </div>
+            <span class="stage-caption">made with <span aria-hidden="true">♡</span> by you</span>
+          </div>
+
+          <div class="photo-actions">
+            <button id="camera-button" class="button button-outline" type="button">
+              <span aria-hidden="true">◉</span> <span id="camera-button-label">Buka kamera</span>
+            </button>
+            <button id="upload-button" class="button button-outline" type="button">
+              <span aria-hidden="true">↑</span> Unggah foto
+            </button>
+            <input id="file-input" type="file" accept="image/*" hidden>
+            <button id="capture-button" class="button button-capture" type="button" disabled>
+              <span class="shutter-icon" aria-hidden="true"></span> Jepret!
+            </button>
+          </div>
+          <p id="status-message" class="status-message" role="status">Pilih cara untuk mulai bikin fotomu.</p>
+        </div>
+
+        <aside class="editor" aria-label="Pengaturan fotomu">
+          <div class="editor-heading">
+            <span class="section-kicker">02 / BIKIN PUNYAMU</span>
+            <span class="edit-sparkle" aria-hidden="true">✳</span>
+          </div>
+
+          <section class="control-section">
+            <div class="control-title">
+              <span class="step-number">1</span>
+              <div><h3>Pilih bingkai</h3><p>Vibe mana yang kamu banget?</p></div>
+            </div>
+            <div class="frame-options" role="group" aria-label="Pilih bingkai">
+              <button class="frame-choice selected" type="button" data-frame="cherry" aria-pressed="true">
+                <span class="frame-swatch frame-cherry" aria-hidden="true"><i></i></span>
+                <span>Cherry<br>pop</span>
+              </button>
+              <button class="frame-choice" type="button" data-frame="dream" aria-pressed="false">
+                <span class="frame-swatch frame-dream" aria-hidden="true"><i></i></span>
+                <span>Cloud<br>nine</span>
+              </button>
+              <button class="frame-choice" type="button" data-frame="matcha" aria-pressed="false">
+                <span class="frame-swatch frame-matcha" aria-hidden="true"><i></i></span>
+                <span>Matcha<br>date</span>
+              </button>
+              <button class="frame-choice" type="button" data-frame="film" aria-pressed="false">
+                <span class="frame-swatch frame-film" aria-hidden="true"><i></i></span>
+                <span>Film<br>club</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="control-section">
+            <div class="control-title">
+              <span class="step-number">2</span>
+              <div><h3>Kasih caption</h3><p>Kata-kata manis buat kenangan ini.</p></div>
+            </div>
+            <label class="sr-only" for="caption-input">Tulis caption</label>
+            <input id="caption-input" class="caption-input" type="text" maxlength="36" placeholder="contoh: hari paling seru ♡">
+            <div class="caption-tools">
+              <span class="tool-hint">maksimal 36 karakter</span>
+              <label class="color-picker-label" for="caption-color"><span aria-hidden="true">●</span> Warna
+                <input id="caption-color" type="color" value="#743f52" aria-label="Pilih warna caption">
+              </label>
+            </div>
+          </section>
+
+          <section class="control-section sticker-section">
+            <div class="control-title">
+              <span class="step-number">3</span>
+              <div><h3>Tabur stiker</h3><p>Pilih, terus ketuk fotonya!</p></div>
+            </div>
+            <div class="sticker-options" role="group" aria-label="Pilih stiker untuk ditempel">
+              <button class="sticker-choice" type="button" data-sticker="♡" aria-label="Stiker hati">♡</button>
+              <button class="sticker-choice" type="button" data-sticker="✿" aria-label="Stiker bunga">✿</button>
+              <button class="sticker-choice" type="button" data-sticker="✦" aria-label="Stiker kilau">✦</button>
+              <button class="sticker-choice" type="button" data-sticker="☁" aria-label="Stiker awan">☁</button>
+              <button class="sticker-choice" type="button" data-sticker="★" aria-label="Stiker bintang">★</button>
+              <button id="clear-stickers" class="clear-stickers" type="button">hapus semua</button>
+            </div>
+          </section>
+
+          <button id="download-button" class="button button-download" type="button" disabled>
+            <span aria-hidden="true">↓</span> Simpan fotoku
+            <span class="download-arrow" aria-hidden="true">↗</span>
+          </button>
+          <p class="privacy-note"><span aria-hidden="true">🔒</span> Foto nggak diunggah atau disimpan. Semua tetap di perangkatmu.</p>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>sedikit pose, banyak kenangan <span aria-hidden="true">♡</span></span>
+      <span>gratis &amp; privat, selalu</span>
+    </footer>
+    <dialog id="donate-dialog" class="donate-dialog" aria-labelledby="donate-title">
+      <div class="donate-card">
+        <button id="close-donate-dialog" class="donate-close" type="button" aria-label="Tutup dialog donasi">×</button>
+        <span class="donate-eyebrow">TERIMA KASIH SUDAH MAMPIR</span>
+        <h2 id="donate-title">Traktir aku, yuk! <span aria-hidden="true">♡</span></h2>
+        <p class="donate-intro">Kalau kamu suka fotobox ini, boleh dukung pembuatnya lewat QRIS. Nominalnya seikhlasmu ✨</p>
+        <img class="donate-qr" src="assets/qris-donasi.jpeg" alt="QRIS untuk donasi sukarela kepada pembuat fotobox" width="1128" height="1600">
+        <p class="donate-instructions">Scan dengan aplikasi pembayaran yang mendukung QRIS. Masukkan nominal yang kamu mau, lalu pastikan nama penerima dan nominalnya sudah benar sebelum membayar.</p>
+        <span class="donate-thanks">makasih banyak atas dukungannya <span aria-hidden="true">✿</span></span>
+      </div>
+    </dialog>
+    <script src="app.js"></script>
+  </body>
+</html>
