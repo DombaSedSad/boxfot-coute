@@ -4,8 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#fff8f4">
-    <meta name="description" content="Fotobox online yang lucu dan gratis. Foto, pilih bingkai, tambah stiker, lalu simpan hasilnya.">
+    <meta name="description" content="Fotobox online yang lucu dan gratis. Foto, pilih bingkai, tambah stiker, lalu simpan atau bagikan hasilnya.">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="gemas!">
     <title>gemas! — fotobox online</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./assets/app-icon-180.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -18,9 +23,14 @@
         <span>gemas<span class="brand-dot">!</span></span>
       </a>
       <span class="top-note"><span class="live-dot"></span> fotomu aman, diproses di perangkatmu</span>
-      <button id="donate-button" class="button button-donate" type="button">
-        <span aria-hidden="true">♡</span> Dukung pembuat
-      </button>
+      <div class="top-actions">
+        <button id="install-button" class="button button-install" type="button" aria-label="Pasang aplikasi fotobox">
+          <span aria-hidden="true">↓</span> <span id="install-button-label">Pasang</span>
+        </button>
+        <button id="donate-button" class="button button-donate" type="button">
+          <span aria-hidden="true">♡</span> Dukung pembuat
+        </button>
+      </div>
     </header>
 
     <main>
@@ -28,6 +38,19 @@
         <span class="eyebrow"><span aria-hidden="true">✦</span> YOUR LITTLE PHOTO STUDIO</span>
         <h1>Hari ini mau <span>se-gemas</span> apa?</h1>
         <p>Jepret, pilih bingkai, tambahin gemas-gemas. Jadi deh! <span aria-hidden="true">♡</span></p>
+      </section>
+
+      <section id="community-album" class="community-section" aria-labelledby="community-title">
+        <div class="community-heading">
+          <div>
+            <span class="section-kicker">ALBUM BERSAMA</span>
+            <h2 id="community-title">Kenangan gemas bareng-bareng</h2>
+            <p>Hasil foto dari teman-teman yang memilih berbagi.</p>
+          </div>
+          <span id="community-count" class="community-count">album publik</span>
+        </div>
+        <p id="community-status" class="community-status" role="status">Menyiapkan album bersama…</p>
+        <div id="community-feed" class="community-grid"></div>
       </section>
 
       <section class="studio" aria-label="Studio fotobox">
@@ -57,8 +80,12 @@
           </div>
 
           <div class="photo-edit-tools">
-            <p id="photo-edit-hint">Seret foto di dalam kotaknya untuk mengatur posisi.</p>
+            <p id="photo-edit-hint">Pilih kotak foto, lalu seret untuk menggeser atau atur zoom.</p>
             <button id="reset-crop-button" class="reset-crop-button" type="button" disabled>Atur ulang posisi</button>
+          </div>
+          <div class="photo-zoom-tools">
+            <label for="photo-zoom-slider">Zoom foto <output id="photo-zoom-value" for="photo-zoom-slider">100%</output></label>
+            <input id="photo-zoom-slider" class="photo-zoom-slider" type="range" min="100" max="300" step="1" value="100" aria-label="Zoom foto yang dipilih" disabled>
           </div>
 
           <div class="photo-actions">
@@ -162,14 +189,17 @@
             <span aria-hidden="true">↓</span> Simpan fotoku
             <span class="download-arrow" aria-hidden="true">↗</span>
           </button>
-          <p class="privacy-note"><span aria-hidden="true">🔒</span> Foto nggak diunggah atau disimpan. Semua tetap di perangkatmu.</p>
+          <button id="post-photo-button" class="button button-post" type="button" data-backend-ready="false" disabled>
+            <span aria-hidden="true">♡</span> Post ke album bersama
+          </button>
+          <p class="privacy-note"><span aria-hidden="true">🔒</span> Editan tetap di perangkatmu. Foto hanya diunggah kalau kamu setuju untuk mem-posting ke album publik.</p>
         </aside>
       </section>
     </main>
 
     <footer class="footer">
       <span>sedikit pose, banyak kenangan <span aria-hidden="true">♡</span></span>
-      <span>gratis &amp; privat, selalu</span>
+      <span>edit privat, berbagi atas pilihanmu</span>
     </footer>
     <dialog id="donate-dialog" class="donate-dialog" aria-labelledby="donate-title">
       <div class="donate-card">
@@ -182,6 +212,43 @@
         <span class="donate-thanks">makasih banyak atas dukungannya <span aria-hidden="true">✿</span></span>
       </div>
     </dialog>
+    <dialog id="install-dialog" class="donate-dialog" aria-labelledby="install-title">
+      <div class="donate-card install-card">
+        <button id="close-install-dialog" class="donate-close" type="button" aria-label="Tutup petunjuk pemasangan">×</button>
+        <span class="donate-eyebrow">FOTOBOX KECIL DI LAYAR UTAMAMU</span>
+        <h2 id="install-title">Pasang gemas! <span aria-hidden="true">♡</span></h2>
+        <p class="donate-intro">Tambahkan fotobox ke layar utama supaya terasa seperti aplikasi dan lebih mudah dibuka.</p>
+        <ol class="install-steps">
+          <li><strong>Android · Chrome</strong><span>Ketuk menu ⋮, lalu pilih “Install app” atau “Tambahkan ke layar utama”.</span></li>
+          <li><strong>iPhone/iPad · Safari</strong><span>Ketuk tombol Bagikan, lalu pilih “Add to Home Screen”.</span></li>
+          <li><strong>Komputer · Chrome/Edge</strong><span>Pilih ikon instal di bilah alamat, lalu konfirmasi.</span></li>
+        </ol>
+      </div>
+    </dialog>
+    <dialog id="post-dialog" class="donate-dialog" aria-labelledby="post-title">
+      <div class="donate-card post-card">
+        <button id="close-post-dialog" class="donate-close" type="button" aria-label="Tutup dialog posting">×</button>
+        <span class="donate-eyebrow">ALBUM BERSAMA</span>
+        <h2 id="post-title">Bagikan kenanganmu <span aria-hidden="true">♡</span></h2>
+        <p class="donate-intro">Ini foto yang akan tampil di album:</p>
+        <img id="post-preview" class="post-preview" alt="Pratinjau hasil fotobox yang akan diposting">
+        <form id="community-post-form">
+          <label class="post-name-label" for="post-display-name">Nama panggilan</label>
+          <input id="post-display-name" class="caption-input" type="text" maxlength="24" autocomplete="nickname" placeholder="contoh: Naya" required>
+          <label class="post-consent">
+            <input id="post-consent" type="checkbox" required>
+            <span>Nama panggilan dan foto ini akan terlihat oleh semua orang. Aku setuju untuk membagikannya.</span>
+          </label>
+          <p class="post-privacy-note">Jangan bagikan foto atau informasi pribadi orang lain tanpa izin. Postingan langsung tampil publik dan bisa dihapus lagi dari browser ini.</p>
+          <div id="community-captcha" class="community-captcha" hidden></div>
+          <p id="post-form-status" class="post-form-status" role="status"></p>
+          <button id="confirm-post-button" class="button button-post" type="submit">
+            <span aria-hidden="true">♡</span> Post sekarang
+          </button>
+        </form>
+      </div>
+    </dialog>
     <script src="app.js"></script>
+    <script type="module" src="./community.js"></script>
   </body>
 </html>
