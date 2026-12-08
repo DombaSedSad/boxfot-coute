@@ -119,6 +119,7 @@ function renderPosts() {
           const { error: storageError } = await supabase.storage
             .from(storageBucket)
             .remove([post.storage_path]);
+          await loadPosts().catch((error) => console.error("Could not refresh community posts:", error));
           if (storageError) {
             console.error("Post removed but its image could not be deleted:", storageError);
             setAlbumStatus("Postingan dihapus, tetapi file fotonya perlu dibersihkan oleh pemilik situs.", true);
@@ -228,6 +229,7 @@ async function getCurrentOrAnonymousUser() {
 
   currentUser = data.user;
   captchaToken = null;
+  captchaContainer.hidden = true;
   updateSubmitButton();
   if (captchaWidgetId !== null) window.turnstile.reset(captchaWidgetId);
   return currentUser;
@@ -274,12 +276,12 @@ async function submitPost(event) {
     if (insertError) throw insertError;
 
     uploadedPath = null;
+    await loadPosts().catch((error) => console.error("Could not refresh community posts:", error));
     postDialog.close();
     postForm.reset();
     setPostFormStatus("");
     setAlbumStatus("Yeay! Postinganmu sekarang ada di album bersama ♡", true);
     document.querySelector("#community-album").scrollIntoView({ behavior: "smooth", block: "start" });
-    void loadPosts().catch((error) => console.error("Could not refresh community posts:", error));
   } catch (error) {
     console.error("Could not publish community photo:", error);
     if (uploadedPath) {
@@ -301,6 +303,7 @@ postButton.addEventListener("click", async () => {
     updateSubmitButton();
     postDialog.showModal();
     if (!currentUser) await prepareCaptcha();
+    else captchaContainer.hidden = true;
   } catch (error) {
     console.error("Could not prepare community post:", error);
     setPostFormStatus(error.message || "Pratinjau atau verifikasi belum bisa disiapkan. Coba lagi.");
