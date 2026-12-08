@@ -9,7 +9,7 @@ const webFiles = [
   "styles.css",
   "app.js",
   "community.js",
-  "firebase-config.js",
+  "supabase-config.js",
   "manifest.webmanifest",
   "service-worker.js",
 ];

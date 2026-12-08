@@ -1,11 +1,11 @@
-const CACHE_NAME = "gemas-app-v2";
+const CACHE_NAME = "gemas-app-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./community.js",
-  "./firebase-config.js",
+  "./supabase-config.js",
   "./manifest.webmanifest",
   "./assets/app-icon-180.png",
   "./assets/app-icon-192.png",

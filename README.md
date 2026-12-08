@@ -1,24 +1,19 @@
 # gemas! — fotobox online
 
-The photobooth edits photos in the browser. Downloading a collage stays local; photos are sent to Firebase only when someone chooses **Post ke album bersama** and confirms public sharing.
+The photobooth edits photos in the browser. Downloading a collage stays local; photos are uploaded only when someone chooses **Post ke album bersama** and confirms public sharing.
 
-## Enable the public album
+## Enable the public album with Supabase
 
-1. Create a Firebase project, register a Web app, and enable Firestore, Cloud Storage, and Anonymous Authentication.
-2. Replace the `GANTI_...` placeholders in `firebase-config.js` with the Web app config from Firebase Console. This browser config is public by design; never put service-account credentials or private keys in the site.
-3. Create a score-based reCAPTCHA Enterprise Web key for the deployed domain (enable the API if prompted) and register it in Firebase App Check. Paste the public key into `recaptchaEnterpriseSiteKey`; do not add `localhost` to the production key.
-4. Add the public site domain to Firebase Authentication's authorized domains. After verifying App Check metrics, enable enforcement for Firestore and Cloud Storage.
-5. Apply the database and storage rules from the Firebase project root:
+1. Create a Supabase project and enable **Anonymous Sign-Ins** under Authentication providers.
+2. In Supabase Storage, create a **public** bucket named `community-photos`. Set its maximum file size to 3 MB and allowed MIME type to `image/jpeg`.
+3. Open the Supabase SQL Editor and run [`supabase/setup.sql`](supabase/setup.sql). It creates the post table, row-level security policies, upload/delete policies, and realtime publication.
+4. Create a Cloudflare Turnstile widget for `dombasedsad.github.io`. In Supabase Authentication's bot/abuse protection settings, enable CAPTCHA with Turnstile and enter its **secret key** there.
+5. In `supabase-config.js`, replace the placeholders with the project's URL, its public **publishable key**, and the Turnstile **site key**. These browser values are public; never put a Supabase service-role key or Turnstile secret in this file.
+6. In Supabase Auth URL Configuration, set the Site URL to `https://dombasedsad.github.io/boxfot-coute/`. Keep the table's row-level security policies enabled.
 
-   ```sh
-   firebase login
-   firebase use --add
-   firebase deploy --only firestore:rules,storage
-   ```
+The feed shows the latest 24 posts. Photos and nicknames are public. Anonymous owners can delete their own posts from the same browser; clearing its data or changing devices loses that anonymous identity. The bucket is public for image display, while upload and delete require an authenticated anonymous user and matching storage policies.
 
-The feed is public and the latest 24 posts appear automatically. Photos and nicknames are visible to visitors after posting. A poster can remove their own post from the same browser; project owners can remove any post and its image from Firebase Console. Review Firebase quotas and billing before opening public uploads.
-
-Cloud Storage for Firebase requires the pay-as-you-go Blaze plan for a default bucket. The documented Always Free allowance applies to buckets in `US-CENTRAL1`, `US-EAST1`, or `US-WEST1`; these regions may be slower for Indonesian visitors, and usage beyond free limits can be billed. Other bucket regions follow Google Cloud Storage pricing. Check current limits and remove old posts from Firebase Console to manage storage use.
+Supabase Free currently includes 500 MB of database, 1 GB of file storage, 5 GB of egress, and 50,000 monthly active users. Free projects may pause after a week of inactivity, and the quotas can change. Check [current Supabase pricing](https://supabase.com/pricing) before opening public uploads.
 
 ## Build the Android app
 
@@ -33,4 +28,4 @@ cd android
 
 On Windows, run `gradlew.bat assembleDebug` instead. The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. The repository's **Build Android APK** GitHub Actions workflow can also build it; download the `gemas-fotobox-android` artifact from the completed workflow run. This is a debug-signed APK for direct installation, not a Play Store release.
 
-The album stays disabled until Firebase is configured above. Camera and image editing run in the app on-device; the app does not upload photos unless someone explicitly posts to the public album.
+The web app is published by GitHub Pages from `main`. After changing `supabase-config.js`, publish the updated files and rebuild the APK so both use the same project settings. The Android WebView uses the local `https://localhost` origin, so verify that the Turnstile widget allows the app's origin before relying on posting from the APK.
