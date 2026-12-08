@@ -1,6 +1,6 @@
-export const supabaseUrl = "GANTI_SUPABASE_URL";
-export const supabasePublishableKey = "GANTI_SUPABASE_PUBLISHABLE_KEY";
-export const turnstileSiteKey = "GANTI_TURNSTILE_SITE_KEY";
+export const supabaseUrl = "https://gyyrqknguhlhpscsgcyf.supabase.co";
+export const supabasePublishableKey = "sb_publishable_JfW12DAQyvv1W-OjA-Uc9w_rNvcNYBJ";
+export const turnstileSiteKey = "0x4AAAAAAGlgDjt5r19ghUTq";
 
 const isPlaceholder = (value) => !value || value.startsWith("GANTI_");
 
